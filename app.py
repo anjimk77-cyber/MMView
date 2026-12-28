@@ -1168,6 +1168,20 @@ else:
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(230,240),grassMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
     function road(x,z,w,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.16,d),roadMat);m.position.set(x,.015,z);m.receiveShadow=true;scene.add(m);const edgeMat=mat(0x9d8056);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.22,.19,d),edgeMat);edge.position.set(x+side*(w/2-.1),.08,z);scene.add(edge);}}
     road(0,0,9.2,220);
+    // Gravel shoulders and reflective roadside bollards along the farm access road.
+    for(let side of [-1,1]){
+      const shoulder=new THREE.Mesh(new THREE.BoxGeometry(1.0,.10,220),soilMat);
+      shoulder.position.set(side*5.05,-.005,0);shoulder.receiveShadow=true;scene.add(shoulder);
+      for(let k=0;k<38;k++){
+        const z=105-k*5.7,x=side*5.65;
+        const post=new THREE.Mesh(new THREE.CylinderGeometry(.11,.14,1.0,10),mat(0x252e2e));
+        post.position.set(x,.5,z);post.castShadow=true;scene.add(post);
+        const band=new THREE.Mesh(new THREE.CylinderGeometry(.115,.115,.20,10),mat(0xffc928));
+        band.position.set(x,.58,z);scene.add(band);
+        const cap=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),mat(0x303a3a));
+        cap.position.set(x,1.03,z);scene.add(cap);
+      }
+    }
     const pondGap=19,pondMeshes=[],labelSprites=[];
     function makeLabel(text,color){const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(12,12,488,136,25);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=8;ctx.stroke();ctx.font="bold 54px Arial";ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText(text,256,98);const tex=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sp.scale.set(5.3,1.65,1);return sp;}
     function makePond(p,x,z){
@@ -1193,6 +1207,18 @@ else:
       bank([x+ox,top,z+oz, x-ox,top,z+oz, x-ix,waterY,z+iz, x+ix,waterY,z+iz],0xa98253);
       bank([x-ox,top,z+oz, x-ox,top,z-oz, x-ix,waterY,z-iz, x-ix,waterY,z+iz],0xc09a68);
       bank([x+ox,top,z-oz, x+ox,top,z+oz, x+ix,waterY,z+iz, x+ix,waterY,z-iz],0x987348);
+      // Uneven shoreline shelf and thin wet-earth transition around the water.
+      const shoreMat=soilMat.clone();shoreMat.color=new THREE.Color(0x92734e);
+      const shorePieces=[
+        [waterW+.42,.09,.24,x,waterY-.015,z-waterD/2-.12],
+        [waterW+.42,.09,.24,x,waterY-.015,z+waterD/2+.12],
+        [.24,.09,waterD,x-waterW/2-.12,waterY-.015,z],
+        [.24,.09,waterD,x+waterW/2+.12,waterY-.015,z]
+      ];
+      for(const [w,h,d,px,py,pz] of shorePieces){
+        const edge=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),shoreMat);
+        edge.position.set(px,py,pz);scene.add(edge);
+      }
       // Water is inset from the grass crest so the earth banks remain visible.
       const waterMat=new THREE.MeshPhysicalMaterial({color:0x4b9fc5,roughness:.24,metalness:.08,clearcoat:1,clearcoatRoughness:.12,transparent:true,opacity:.96});
       const water=new THREE.Mesh(new THREE.PlaneGeometry(waterW,waterD,32,24),waterMat);
@@ -1211,6 +1237,17 @@ else:
       const fx=x+(x<0?2.5:-2.5),fz=z-.2;
       const aerator=new THREE.Mesh(new THREE.CylinderGeometry(.48,.65,.18,16),mat(0x536b70));
       aerator.position.set(fx,.79,fz);scene.add(aerator);
+      const floatRing=new THREE.Mesh(new THREE.TorusGeometry(.57,.11,8,24),mat(0xe6e9df));
+      floatRing.rotation.x=Math.PI/2;floatRing.position.set(fx,.86,fz);scene.add(floatRing);
+      const motor=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.34,12),mat(0x283f4a));
+      motor.position.set(fx,.98,fz);scene.add(motor);
+      // Multiple fine jets create a fan-shaped aerator spray.
+      const jets=[];
+      for(let j=0;j<7;j++){
+        const jet=new THREE.Mesh(new THREE.CylinderGeometry(.018,.045,1.15+(j%3)*.22,7),new THREE.MeshBasicMaterial({color:0xe2f8ff,transparent:true,opacity:.55}));
+        const a=j/7*Math.PI*2;jet.position.set(fx+Math.cos(a)*.2,1.35,fz+Math.sin(a)*.2);
+        jet.rotation.z=Math.cos(a)*-.28;jet.rotation.x=Math.sin(a)*.28;scene.add(jet);jets.push(jet);
+      }
       const spray=[];
       for(let q=0;q<16;q++){
         const drop=new THREE.Mesh(new THREE.SphereGeometry(.075,7,6),new THREE.MeshBasicMaterial({color:0xe5faff,transparent:true,opacity:.9}));
@@ -1263,6 +1300,15 @@ else:
           stripe.position.set(x,.25+band*.48,z);scene.add(stripe);
         }
       }
+    }
+    // Subtle centerline direction markers embedded in the farm road.
+    for(let k=0;k<24;k++){
+      const z=98-k*8.2;
+      const arrowShape=new THREE.Shape();
+      arrowShape.moveTo(-.42,-.38);arrowShape.lineTo(0,.42);arrowShape.lineTo(.42,-.38);
+      arrowShape.lineTo(.17,-.24);arrowShape.lineTo(0,.10);arrowShape.lineTo(-.17,-.24);arrowShape.closePath();
+      const arrow=new THREE.Mesh(new THREE.ShapeGeometry(arrowShape),new THREE.MeshBasicMaterial({color:0xe8d3a9,transparent:true,opacity:.48,side:THREE.DoubleSide}));
+      arrow.rotation.x=-Math.PI/2;arrow.position.set(0,.105,z);scene.add(arrow);
     }
     // Stylized tropical palms with curved trunks and individual fronds.
     for(let i=0;i<34;i++){
