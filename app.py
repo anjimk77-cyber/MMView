@@ -1125,14 +1125,14 @@ else:
       b.addEventListener("click",()=>{
         document.querySelectorAll(".area-choice").forEach(x=>x.classList.remove("active"));b.classList.add("active");
         document.getElementById("kmn3d-current-area").textContent=area;
-        const target=ponds.find(p=>p.area===area);if(target){const obj=pondMeshes.find(m=>m.userData.pond===target);if(obj){camera.position.set(obj.position.x<0?5:-5,3.1,obj.position.z+13);yaw=0;showPond(target);}}
+        const target=ponds.find(p=>p.area===area);if(target){const obj=pondMeshes.find(m=>m.userData.pond===target);if(obj){camera.position.set(0,3.1,obj.position.z+16);yaw=0;showPond(target);}}
       });areaList.appendChild(b);
     });
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x91d5ff);
     scene.fog = new THREE.Fog(0x91d5ff, 65, 175);
     const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, .1, 350);
-    camera.position.set(0, 3.2, 13);
+    camera.position.set(0, 3.2, 19);
     const renderer = new THREE.WebGLRenderer({antialias:true});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
@@ -1143,12 +1143,47 @@ else:
     const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(190,190),mat(0x73bd62));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
     function road(x,z,w,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mat(0xc99a5a));m.position.set(x,0,z);m.receiveShadow=true;scene.add(m);const edgeMat=mat(0xe7c88f);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.18,.14,d),edgeMat);edge.position.set(x+side*(w/2-.1),.07,z);scene.add(edge);}}
-    road(0,0,7,145);
-    const pondGap=13.5,areaGap=24,cols=2,pondMeshes=[],labelSprites=[];
+    road(0,0,7.2,190);
+    const pondGap=17.5,pondMeshes=[],labelSprites=[];
     function makeLabel(text,color){const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(12,12,488,136,25);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=8;ctx.stroke();ctx.font="bold 54px Arial";ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText(text,256,98);const tex=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sp.scale.set(5.3,1.65,1);return sp;}
-    function makePond(p,x,z){const waterColor=p.letter==="M"?0x238bd0:(p.letter==="V"?0x22b78a:0x36a9d8);const rim=new THREE.Mesh(new THREE.BoxGeometry(10.4,.7,8.5),mat(0x9b784b));rim.position.set(x,.28,z);rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);const water=new THREE.Mesh(new THREE.BoxGeometry(9.8,.18,7.9),new THREE.MeshStandardMaterial({color:waterColor,roughness:.25,metalness:.12}));water.position.set(x,.68,z);water.userData.pond=p;scene.add(water);pondMeshes.push(water);const label=makeLabel("POND "+p.pond,p.letter==="M"?"#0757b8":(p.letter==="V"?"#087c58":"#345b79"));label.position.set(x,2.3,z-4.8);scene.add(label);labelSprites.push(label);const ring=new THREE.Mesh(new THREE.TorusGeometry(.75,.07,8,28),mat(0xe8ffff));ring.rotation.x=Math.PI/2;ring.position.set(x+2.8,.82,z);ring.userData.animate=true;scene.add(ring);}
-    const areaIndex={};
-    ponds.forEach((p,i)=>{const ai=areas.indexOf(p.area);areaIndex[p.area]=(areaIndex[p.area]||0)+1;const within=areaIndex[p.area]-1;const row=Math.floor(within/cols),col=within%cols;const baseZ=-(ai*areaGap)-row*pondGap-8;const side=col===0?-1:1;const x=side*10.5;road(side*10.5,baseZ+5,1.8,9.5);makePond(p,x,baseZ);const treeMat=mat(0x277b45),trunkMat=mat(0x79502d);for(let t=0;t<3;t++){const tx=side*(18+t*2),tz=baseZ-2-t*3;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,1.5,7),trunkMat);trunk.position.set(tx,.7,tz);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.05,10,8),treeMat);crown.position.set(tx,1.9,tz);crown.castShadow=true;scene.add(crown);}});
+    function makePond(p,x,z){
+      const rimMat=mat(0xb99a69),waterMat=new THREE.MeshStandardMaterial({color:0x399bd0,roughness:.24,metalness:.08});
+      // Rectangular pond, broad across the view like the reference farm layout.
+      const rim=new THREE.Mesh(new THREE.BoxGeometry(13.8,.62,10.2),rimMat);
+      rim.position.set(x,.28,z);rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
+      const water=new THREE.Mesh(new THREE.BoxGeometry(13.15,.18,9.55),waterMat.clone());
+      water.position.set(x,.63,z);water.userData.pond=p;scene.add(water);pondMeshes.push(water);
+      const bank=new THREE.Mesh(new THREE.BoxGeometry(14.5,.16,10.9),mat(0x6b9b45));
+      bank.position.set(x,.03,z);scene.add(bank);
+      const sign=makeLabel("POND "+p.pond,p.letter==="M"?"#0757b8":(p.letter==="V"?"#087c58":"#345b79"));
+      // Pond sign faces the central access road.
+      sign.position.set(x<0?x+5.8:x-5.8,2.25,z-1.5);scene.add(sign);labelSprites.push(sign);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.065,8,28),mat(0xdfffff));
+      ring.rotation.x=Math.PI/2;ring.position.set(x<0?x+5:x-5,.79,z);ring.userData.animate=true;scene.add(ring);
+      // Small flowering shrubs along the road-facing pond bank.
+      for(let k=0;k<5;k++){const sx=x<0?x+6.7:x-6.7,sz=z-3.7+k*1.8;const bush=new THREE.Mesh(new THREE.SphereGeometry(.38,8,7),mat(k%2?0x278b43:0x3c9d4d));bush.scale.set(1,.65,1);bush.position.set(sx,.48,sz);scene.add(bush);}
+    }
+    // Place ponds in paired rows on BOTH sides of one continuous central road.
+    // Each area occupies its own consecutive road section, without pond overlap.
+    let roadCursor=2;
+    areas.forEach((area,ai)=>{
+      const areaPonds=ponds.filter(p=>p.area===area);
+      areaPonds.forEach((p,j)=>{
+        const row=Math.floor(j/2),side=(j%2===0)?-1:1;
+        const x=side*13.2,z=roadCursor-row*pondGap;
+        makePond(p,x,z);
+      });
+      const rows=Math.ceil(areaPonds.length/2);
+      roadCursor-=Math.max(rows,1)*pondGap+9;
+    });
+    // Roadside palms and shade trees frame the pond blocks.
+    for(let i=0;i<42;i++){
+      const side=i%2===0?-1:1,z=8-Math.floor(i/2)*4.6,x=side*(23+(i%4)*1.2);
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,2.4,7),mat(0x8c6337));
+      trunk.position.set(x,1.2,z);scene.add(trunk);
+      const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,9,8),mat(0x2f8b48));
+      crown.scale.set(1.35,.7,1.2);crown.position.set(x,2.65,z);crown.castShadow=true;scene.add(crown);
+    }
     for(let i=0;i<32;i++){const x=(i%2?1:-1)*(29+(i%4)*3),z=10-i*5;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,3,7),mat(0x8c6337));trunk.position.set(x,1.5,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.1,8,7),mat(0x2f8b48));crown.scale.set(1.5,.55,1.2);crown.position.set(x,3.2,z);scene.add(crown);}
     let yaw=0,pitch=-.08,moving={forward:false,back:false,left:false,right:false},autoWalk=false;const keys={};
     function showPond(p){const safe=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));document.getElementById("kmn3d-info").style.display="block";document.getElementById("kmn3d-title").textContent="Pond "+p.pond;const badge=document.getElementById("kmn3d-species-badge");badge.textContent=p.letter||"?";badge.style.background=p.letter==="V"?"#079c64":"#1976ed";document.getElementById("kmn3d-species-badge").title=p.species||"";const s=document.getElementById("kmn3d-status");s.textContent="● "+p.status;s.style.background=p.status==="Running"?"#0cad50":(p.status==="Partial H"?"#e5a400":"#69798b");document.getElementById("kmn3d-started").textContent="L.V.D: "+safe(p.date);document.getElementById("kmn3d-doc").textContent=safe(p.doc);document.getElementById("kmn3d-expected").textContent=safe(p.expected)+" KG";document.getElementById("kmn3d-survival").textContent=safe(p.survival);const sv=parseFloat(String(p.survival).replace("%",""));document.getElementById("kmn3d-survival-bar").style.width=(Number.isFinite(sv)?Math.max(0,Math.min(100,sv)):0)+"%";document.getElementById("kmn3d-density").textContent=safe(p.density);document.getElementById("kmn3d-date").textContent=safe(p.date);document.getElementById("kmn3d-feed").textContent=safe(p.feed);document.getElementById("kmn3d-abw").textContent=safe(p.abw);document.getElementById("kmn3d-current-area").textContent=p.area;}
