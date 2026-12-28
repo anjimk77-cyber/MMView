@@ -1002,46 +1002,132 @@ else:
     _walk_areas = sorted({p["area"] for p in _walk_ponds})
     _walk_payload = json.dumps(_walk_ponds, ensure_ascii=False).replace("</", "<\\/")
     _walk_html = r"""
-    <div id="kmn3d-wrap" style="width:100%;height:690px;position:relative;overflow:hidden;border-radius:18px;background:#8fd5ff;font-family:Arial,sans-serif;">
-      <div id="kmn3d-canvas" style="position:absolute;inset:0;"></div>
-      <div style="position:absolute;top:12px;left:12px;z-index:5;background:rgba(8,42,83,.88);color:white;padding:12px 16px;border-radius:14px;box-shadow:0 4px 16px #1235;">
-        <div style="font-weight:800;font-size:20px;">🌊 KMN AQUA</div>
-        <div style="font-size:12px;opacity:.9;">3D animated pond visit</div>
-      </div>
-      <div style="position:absolute;top:12px;right:12px;z-index:5;background:#ffffffed;color:#15345c;padding:10px 14px;border-radius:13px;font-weight:700;">
-        <span id="kmn3d-count">Ponds</span> · <span id="kmn3d-area">Farm tour</span>
-      </div>
-      <div id="kmn3d-info" style="display:none;position:absolute;right:12px;top:75px;z-index:6;width:245px;max-width:42%;background:#f7fbff;border:2px solid #1769d2;border-radius:16px;padding:14px;color:#17365f;box-shadow:0 8px 24px #1235;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <b id="kmn3d-title" style="font-size:20px;">Pond</b>
-          <button id="kmn3d-close" style="border:0;border-radius:8px;padding:4px 9px;cursor:pointer;">✕</button>
+    <div id="kmn3d-wrap">
+      <div id="kmn3d-canvas"></div>
+
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">🐟</div>
+          <div><strong>KMN AQUA</strong><small>Smart Farm Management</small></div>
         </div>
-        <div id="kmn3d-species" style="margin:8px 0;font-weight:700;"></div>
-        <div id="kmn3d-status" style="display:inline-block;border-radius:20px;padding:5px 10px;background:#d9f7e5;color:#087a3c;font-weight:700;margin-bottom:8px;"></div>
-        <div id="kmn3d-metrics" style="font-size:13px;line-height:1.8;"></div>
+        <div class="breadcrumb">📍 &nbsp;Farm View <span>›</span> <b id="kmn3d-current-area">Farm Areas</b></div>
+        <div class="top-stats">
+          <div class="stat">🌴 <b id="kmn3d-area-count">0</b><small>Areas</small></div>
+          <div class="stat">▦ <b id="kmn3d-count">0</b><small>Ponds</small></div>
+          <div class="stat">📅 <b id="kmn3d-today">Today</b><small>Farm visit</small></div>
+        </div>
+      </header>
+
+      <aside class="areas-panel">
+        <b>Farm Areas</b>
+        <div id="kmn3d-area-list"></div>
+      </aside>
+
+      <div class="road-hints" aria-hidden="true">
+        <span>⌃</span><span>⌃</span><span>⌃</span><span>⌃</span>
       </div>
-      <div style="position:absolute;left:12px;bottom:12px;z-index:5;background:#ffffffdf;color:#17365f;padding:9px 12px;border-radius:12px;font-size:12px;">
-        🕹️ WASD / arrows · Mouse drag to look · Click a pond to visit
+
+      <div class="minimap">
+        <div class="north">N</div>
+        <div class="mini-road"></div>
+        <div class="mini-ponds">
+          <i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="mini-arrow">▲</div>
       </div>
-      <div style="position:absolute;right:12px;bottom:12px;z-index:5;display:flex;gap:7px;align-items:center;">
-        <button class="kmn3d-move" data-move="forward">▲</button>
-        <button class="kmn3d-move" data-move="left">◀</button>
-        <button class="kmn3d-move" data-move="back">▼</button>
-        <button class="kmn3d-move" data-move="right">▶</button>
-      </div>
-      <style>
-        #kmn3d-wrap .kmn3d-move{width:42px;height:42px;border:0;border-radius:12px;background:#ffffffed;color:#124b8a;font-size:20px;font-weight:bold;box-shadow:0 3px 10px #1234;cursor:pointer;touch-action:none}
-        #kmn3d-wrap button:focus{outline:2px solid #1d79e8}
-      </style>
+
+      <aside id="kmn3d-info" class="pond-panel">
+        <div class="pond-panel-head">
+          <div><small>SELECTED POND</small><h2 id="kmn3d-title">Pond</h2></div>
+          <span id="kmn3d-species-badge" class="species-badge">M</span>
+        </div>
+        <div class="pond-panel-body">
+          <div class="status-row">
+            <span id="kmn3d-status" class="status-pill">● Running</span>
+            <small id="kmn3d-started">Farm record</small>
+          </div>
+          <div class="doc-block"><strong id="kmn3d-doc">—</strong><b>DOC Today</b></div>
+          <div class="metric-line"><span>Expected Harvest</span><strong id="kmn3d-expected">— KG</strong></div>
+          <div class="survival">
+            <div><span>Survival Rate</span><b id="kmn3d-survival">—</b></div>
+            <div class="progress"><i id="kmn3d-survival-bar"></i></div>
+          </div>
+          <div class="metric-grid">
+            <div><small>▤ &nbsp;Density</small><b id="kmn3d-density">—</b></div>
+            <div><small>▦ &nbsp;L.V.D</small><b id="kmn3d-date">—</b></div>
+            <div><small>♨ &nbsp;Feed/Day</small><b id="kmn3d-feed">—</b></div>
+            <div><small>⚖ &nbsp;ABW</small><b id="kmn3d-abw">—</b></div>
+          </div>
+          <button id="kmn3d-details" class="details-btn">♧ &nbsp; View Details</button>
+        </div>
+      </aside>
+
+      <nav class="walk-controls">
+        <button class="kmn3d-move" data-move="forward"><span>⬆</span><small>Forward</small></button>
+        <button class="kmn3d-move" data-move="left"><span>⬅</span><small>Left</small></button>
+        <button class="kmn3d-move" data-move="back"><span>⬇</span><small>Back</small></button>
+        <button class="kmn3d-move" data-move="right"><span>➡</span><small>Right</small></button>
+        <button id="kmn3d-walk-toggle"><span>🚶</span><small>Walk</small></button>
+      </nav>
+      <div class="help-tip">WASD / arrow keys to move · Drag to look around · Select a pond to visit</div>
     </div>
+
+    <style>
+      #kmn3d-wrap{height:690px;width:100%;position:relative;overflow:hidden;border-radius:18px;background:#85cfff;font-family:Arial,sans-serif;color:#fff;isolation:isolate}
+      #kmn3d-canvas{position:absolute;inset:0}
+      #kmn3d-canvas canvas{display:block;width:100%;height:100%;cursor:grab}
+      .topbar{position:absolute;z-index:5;left:0;right:0;top:0;height:78px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:linear-gradient(90deg,rgba(7,55,111,.95),rgba(22,117,198,.76) 48%,rgba(22,117,198,.2));gap:12px}
+      .brand{height:78px;display:flex;align-items:center;gap:12px;min-width:260px}
+      .brand-mark{height:52px;width:52px;border-radius:50%;background:#1685d6;border:3px solid #7bdcff;display:grid;place-items:center;font-size:28px}
+      .brand strong{display:block;font-size:24px;letter-spacing:.5px}.brand small{display:block;font-size:12px;margin-top:2px}
+      .breadcrumb{border-radius:28px;background:#124f86e8;padding:13px 22px;font-weight:700;white-space:nowrap;box-shadow:0 3px 12px #1234}
+      .breadcrumb span{padding:0 13px;color:#9dd9ff}
+      .top-stats{display:flex;gap:8px}.stat{min-width:88px;background:#f2f8ffed;color:#16416e;border-radius:16px;padding:8px 12px;display:grid;grid-template-columns:auto auto;column-gap:8px;align-items:center;box-shadow:0 3px 12px #1233;font-size:19px}
+      .stat b{font-size:18px}.stat small{grid-column:2;font-size:11px;margin-top:-3px}
+      .areas-panel{position:absolute;z-index:5;top:95px;left:14px;width:185px;padding:13px;background:#102f4edb;border:2px solid #9bc9e9;border-radius:15px;box-shadow:0 5px 18px #1235;backdrop-filter:blur(5px)}
+      .areas-panel>b{display:block;font-size:17px;margin:0 0 8px 2px}.area-choice{width:100%;border:0;background:transparent;color:#fff;text-align:left;padding:8px 10px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin:2px 0}
+      .area-choice.active{background:#2388e8}.area-dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:9px;vertical-align:middle}
+      .pond-panel{position:absolute;z-index:6;right:14px;top:145px;width:285px;max-width:34%;background:#eaf3ff;color:#173a65;border:4px solid #1265c4;border-radius:22px;overflow:hidden;box-shadow:0 7px 24px #1237}
+      .pond-panel-head{background:#073e7d;color:white;padding:13px 16px;display:flex;align-items:center;justify-content:space-between}.pond-panel-head small{font-size:9px;opacity:.7;letter-spacing:1px}.pond-panel-head h2{font-size:22px;margin:2px 0 0}.species-badge{background:#1976ed;border-radius:9px;padding:7px 13px;font-size:22px;font-weight:900}
+      .pond-panel-body{padding:11px 12px}.status-row{display:flex;justify-content:space-between;align-items:center;gap:6px}.status-row small{font-size:10px;color:#34516e}.status-pill{background:#0cad50;color:white;padding:7px 12px;border-radius:22px;font-size:12px;font-weight:800}
+      .doc-block{text-align:center;padding:10px 0 8px;border-bottom:1px solid #b7cde3}.doc-block strong{display:block;font-size:38px;color:#1264d9}.doc-block b{font-size:14px}
+      .metric-line{padding:9px 3px;border-bottom:1px solid #b7cde3}.metric-line span{display:block;font-size:12px;font-weight:700}.metric-line strong{display:block;font-size:23px;margin-top:2px}
+      .survival{padding:9px 3px}.survival>div:first-child{display:flex;justify-content:space-between;font-weight:700;font-size:13px}.survival b{color:#168344;font-size:19px}.progress{height:10px;background:#c5d5e6;border-radius:20px;margin-top:5px;overflow:hidden}.progress i{display:block;height:100%;width:0;background:#176ed1;border-radius:20px}
+      .metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.metric-grid>div{background:#f5f9ff;border:1px solid #d7e5f5;border-radius:10px;padding:8px}.metric-grid small{display:block;font-size:10px;font-weight:700}.metric-grid b{display:block;font-size:13px;margin:3px 0 0 17px;overflow-wrap:anywhere}
+      .details-btn{width:100%;border:0;border-radius:11px;background:#1766ed;color:#fff;font-size:14px;font-weight:800;padding:12px;margin-top:9px;cursor:pointer}
+      .walk-controls{position:absolute;z-index:5;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:0;background:#303747df;border:1px solid #ffffff40;border-radius:20px;padding:7px 10px;box-shadow:0 5px 20px #1235}
+      .walk-controls button{width:72px;border:0;border-right:1px solid #ffffff20;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
+      .walk-controls button:last-child{border:0}.walk-controls button span{width:48px;height:48px;border-radius:50%;background:#657187;display:grid;place-items:center;font-size:28px;font-weight:bold}.walk-controls button small{font-size:11px;font-weight:700}
+      .walk-controls button:active span{background:#1885ef}.help-tip{position:absolute;z-index:5;bottom:16px;left:14px;background:#153d65c9;padding:8px 11px;border-radius:10px;font-size:10px}
+      .road-hints{position:absolute;z-index:3;left:50%;top:43%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:0;color:#62eaff;text-shadow:0 0 10px #00bfff;font-size:45px;font-weight:900;pointer-events:none;opacity:.9}
+      .minimap{position:absolute;z-index:5;left:14px;bottom:14px;width:155px;height:155px;border:5px solid #eaf7ff;border-radius:50%;background:radial-gradient(circle,#287d61,#135b4a);box-shadow:0 4px 18px #1238;overflow:hidden}
+      .north{position:absolute;top:4px;left:calc(50% - 13px);z-index:2;background:#174b75;border-radius:50%;width:26px;height:26px;text-align:center;line-height:26px;font-weight:800}
+      .mini-road{position:absolute;left:46%;top:0;width:12%;height:100%;background:#d5b17c;border-left:3px solid #92734f;border-right:3px solid #92734f}
+      .mini-ponds{position:absolute;inset:35px 10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:5px}.mini-ponds i{background:#419bd0;border:3px solid #c8a36c;border-radius:5px}
+      .mini-arrow{position:absolute;bottom:4px;left:calc(50% - 15px);color:#8af0ff;font-size:30px;text-shadow:0 0 5px #0078ff}
+      @media(max-width:850px){#kmn3d-wrap{height:650px}.brand{min-width:0}.brand strong{font-size:17px}.brand small{font-size:9px}.breadcrumb{display:none}.top-stats .stat{min-width:55px;padding:6px;font-size:14px}.areas-panel{top:84px;width:130px}.pond-panel{top:205px;width:220px;max-width:48%}.minimap{width:105px;height:105px}.walk-controls button{width:53px}.walk-controls button span{width:38px;height:38px;font-size:22px}.help-tip{display:none}}
+      @media(max-width:520px){.topbar{height:65px;padding:0 8px}.brand-mark{width:40px;height:40px}.brand strong{font-size:14px}.top-stats .stat{min-width:42px;grid-template-columns:1fr;text-align:center}.top-stats .stat small{grid-column:1}.areas-panel{width:105px;padding:7px;top:72px}.areas-panel>b{font-size:13px}.area-choice{font-size:11px;padding:6px 3px}.pond-panel{width:190px;max-width:55%;top:165px}.pond-panel-head h2{font-size:17px}.metric-grid b{font-size:11px}.walk-controls{bottom:8px}.walk-controls button{width:43px}.walk-controls button span{width:33px;height:33px;font-size:18px}.walk-controls button small{font-size:9px}.minimap{width:80px;height:80px;left:8px;bottom:8px}.road-hints{font-size:30px}}
+    </style>
     <script type="module">
     import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
     const ponds = __KMN_PONDS__;
     const host = document.getElementById("kmn3d-canvas");
     const wrap = document.getElementById("kmn3d-wrap");
-    document.getElementById("kmn3d-count").textContent = ponds.length + " ponds";
     const areas = [...new Set(ponds.map(p => p.area))];
-    document.getElementById("kmn3d-area").textContent = areas.length + " area(s)";
+    document.getElementById("kmn3d-count").textContent = ponds.length;
+    document.getElementById("kmn3d-area-count").textContent = areas.length;
+    document.getElementById("kmn3d-today").textContent = new Date().toLocaleDateString();
+    const areaList = document.getElementById("kmn3d-area-list");
+    const areaColors = ["#2688ef","#16bd65","#f0a51c","#b84de8","#e45b58","#16a6b5"];
+    areas.forEach((area,i)=>{
+      const b=document.createElement("button");b.className="area-choice"+(i===0?" active":"");
+      b.innerHTML='<span class="area-dot" style="background:'+areaColors[i%areaColors.length]+'"></span>'+area;
+      b.addEventListener("click",()=>{
+        document.querySelectorAll(".area-choice").forEach(x=>x.classList.remove("active"));b.classList.add("active");
+        document.getElementById("kmn3d-current-area").textContent=area;
+        const target=ponds.find(p=>p.area===area);if(target){const obj=pondMeshes.find(m=>m.userData.pond===target);if(obj){camera.position.set(obj.position.x<0?5:-5,3.1,obj.position.z+13);yaw=0;showPond(target);}}
+      });areaList.appendChild(b);
+    });
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x91d5ff);
     scene.fog = new THREE.Fog(0x91d5ff, 65, 175);
@@ -1050,148 +1136,40 @@ else:
     const renderer = new THREE.WebGLRenderer({antialias:true});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true;renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
     scene.add(new THREE.HemisphereLight(0xdaf4ff, 0x63834b, 2.1));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-    sun.position.set(-25, 40, 20); sun.castShadow = true; scene.add(sun);
-
-    const mat = (color, roughness=.9) => new THREE.MeshStandardMaterial({color, roughness});
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(190,190), mat(0x73bd62));
-    ground.rotation.x=-Math.PI/2; ground.position.y=-.12; ground.receiveShadow=true; scene.add(ground);
-
-    // Main road and branch roads form a simple navigable cartoon farm layout.
-    function road(x,z,w,d){
-      const m=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mat(0xc99a5a));
-      m.position.set(x,.0,z); m.receiveShadow=true; scene.add(m);
-      const edgeMat=mat(0xe7c88f);
-      for(const side of [-1,1]){
-        const edge=new THREE.Mesh(new THREE.BoxGeometry(.18,.14,d),edgeMat);
-        edge.position.set(x+side*(w/2-.1),.07,z); scene.add(edge);
-      }
-    }
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);sun.position.set(-25,40,20);sun.castShadow=true;scene.add(sun);
+    const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(190,190),mat(0x73bd62));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+    function road(x,z,w,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mat(0xc99a5a));m.position.set(x,0,z);m.receiveShadow=true;scene.add(m);const edgeMat=mat(0xe7c88f);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.18,.14,d),edgeMat);edge.position.set(x+side*(w/2-.1),.07,z);scene.add(edge);}}
     road(0,0,7,145);
-    const pondGap=13.5, areaGap=24;
-    const cols=2;
-    const pondMeshes=[];
-    const labelSprites=[];
-    function makeLabel(text,color){
-      const c=document.createElement("canvas"); c.width=512;c.height=160;
-      const ctx=c.getContext("2d");
-      ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(12,12,488,136,25);ctx.fill();
-      ctx.strokeStyle="#ffffff";ctx.lineWidth=8;ctx.stroke();
-      ctx.font="bold 54px Arial";ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText(text,256,98);
-      const tex=new THREE.CanvasTexture(c); const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
-      sp.scale.set(5.3,1.65,1);return sp;
-    }
-    function makePond(p,i,x,z){
-      const waterColor=p.letter==="M"?0x238bd0:(p.letter==="V"?0x22b78a:0x36a9d8);
-      const rim=new THREE.Mesh(new THREE.BoxGeometry(10.4,.7,8.5),mat(0x9b784b));
-      rim.position.set(x,.28,z);rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
-      const water=new THREE.Mesh(new THREE.BoxGeometry(9.8,.18,7.9),new THREE.MeshStandardMaterial({color:waterColor,roughness:.25,metalness:.12}));
-      water.position.set(x,.68,z);water.userData.pond=p;water.userData.selectable=true;scene.add(water);pondMeshes.push(water);
-      const label=makeLabel("POND "+p.pond+" · "+(p.letter||"FARM"),p.letter==="M"?"#0757b8":(p.letter==="V"?"#087c58":"#345b79"));
-      label.position.set(x,2.3,z-4.8);scene.add(label);labelSprites.push(label);
-      // animated aerator splash rings
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.75,.07,8,28),mat(0xe8ffff));
-      ring.rotation.x=Math.PI/2;ring.position.set(x+2.8,.82,z);ring.userData.animate=true;scene.add(ring);
-      return water;
-    }
+    const pondGap=13.5,areaGap=24,cols=2,pondMeshes=[],labelSprites=[];
+    function makeLabel(text,color){const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(12,12,488,136,25);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=8;ctx.stroke();ctx.font="bold 54px Arial";ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText(text,256,98);const tex=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sp.scale.set(5.3,1.65,1);return sp;}
+    function makePond(p,x,z){const waterColor=p.letter==="M"?0x238bd0:(p.letter==="V"?0x22b78a:0x36a9d8);const rim=new THREE.Mesh(new THREE.BoxGeometry(10.4,.7,8.5),mat(0x9b784b));rim.position.set(x,.28,z);rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);const water=new THREE.Mesh(new THREE.BoxGeometry(9.8,.18,7.9),new THREE.MeshStandardMaterial({color:waterColor,roughness:.25,metalness:.12}));water.position.set(x,.68,z);water.userData.pond=p;scene.add(water);pondMeshes.push(water);const label=makeLabel("POND "+p.pond,p.letter==="M"?"#0757b8":(p.letter==="V"?"#087c58":"#345b79"));label.position.set(x,2.3,z-4.8);scene.add(label);labelSprites.push(label);const ring=new THREE.Mesh(new THREE.TorusGeometry(.75,.07,8,28),mat(0xe8ffff));ring.rotation.x=Math.PI/2;ring.position.set(x+2.8,.82,z);ring.userData.animate=true;scene.add(ring);}
     const areaIndex={};
-    ponds.forEach((p,i)=>{
-      const ai=areas.indexOf(p.area);
-      areaIndex[p.area]=(areaIndex[p.area]||0)+1;
-      const within=areaIndex[p.area]-1;
-      const row=Math.floor(within/cols), col=within%cols;
-      const baseZ=-(ai*areaGap)-row*pondGap-8;
-      const side=col===0?-1:1;
-      const x=side*10.5;
-      // roads join pond blocks through the central lane
-      road(side*10.5,baseZ+5,1.8,9.5);
-      makePond(p,i,x,baseZ);
-      if(col===1 || i===ponds.length-1){
-        const sign=makeLabel(p.area,"#244f80"); sign.scale.set(6,1.4,1); sign.position.set(0,2.8,baseZ-11);scene.add(sign);
-      }
-      const treeMat=mat(0x277b45), trunkMat=mat(0x79502d);
-      for(let t=0;t<3;t++){
-        const tx=side*(18+t*2), tz=baseZ-2-t*3;
-        const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,1.5,7),trunkMat);
-        trunk.position.set(tx,.7,tz);scene.add(trunk);
-        const crown=new THREE.Mesh(new THREE.SphereGeometry(1.05,10,8),treeMat);
-        crown.position.set(tx,1.9,tz);crown.castShadow=true;scene.add(crown);
-      }
-    });
-    // small decorative palms
-    for(let i=0;i<24;i++){
-      const x=(i%2?1:-1)*(29+(i%4)*3),z=10-i*5;
-      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,3,7),mat(0x8c6337));
-      trunk.position.set(x,1.5,z);scene.add(trunk);
-      const crown=new THREE.Mesh(new THREE.SphereGeometry(1.1,8,7),mat(0x2f8b48));
-      crown.scale.set(1.5,.55,1.2);crown.position.set(x,3.2,z);scene.add(crown);
-    }
-
-    let yaw=0, pitch=-.08, moving={forward:false,back:false,left:false,right:false};
-    const keys={};
-    function look(dx,dy){yaw-=dx*.004;pitch=Math.max(-.7,Math.min(.55,pitch-dy*.003));}
+    ponds.forEach((p,i)=>{const ai=areas.indexOf(p.area);areaIndex[p.area]=(areaIndex[p.area]||0)+1;const within=areaIndex[p.area]-1;const row=Math.floor(within/cols),col=within%cols;const baseZ=-(ai*areaGap)-row*pondGap-8;const side=col===0?-1:1;const x=side*10.5;road(side*10.5,baseZ+5,1.8,9.5);makePond(p,x,baseZ);const treeMat=mat(0x277b45),trunkMat=mat(0x79502d);for(let t=0;t<3;t++){const tx=side*(18+t*2),tz=baseZ-2-t*3;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,1.5,7),trunkMat);trunk.position.set(tx,.7,tz);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.05,10,8),treeMat);crown.position.set(tx,1.9,tz);crown.castShadow=true;scene.add(crown);}});
+    for(let i=0;i<32;i++){const x=(i%2?1:-1)*(29+(i%4)*3),z=10-i*5;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,3,7),mat(0x8c6337));trunk.position.set(x,1.5,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.1,8,7),mat(0x2f8b48));crown.scale.set(1.5,.55,1.2);crown.position.set(x,3.2,z);scene.add(crown);}
+    let yaw=0,pitch=-.08,moving={forward:false,back:false,left:false,right:false},autoWalk=false;const keys={};
+    function showPond(p){const safe=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));document.getElementById("kmn3d-info").style.display="block";document.getElementById("kmn3d-title").textContent="Pond "+p.pond;const badge=document.getElementById("kmn3d-species-badge");badge.textContent=p.letter||"?";badge.style.background=p.letter==="V"?"#079c64":"#1976ed";document.getElementById("kmn3d-species-badge").title=p.species||"";const s=document.getElementById("kmn3d-status");s.textContent="● "+p.status;s.style.background=p.status==="Running"?"#0cad50":(p.status==="Partial H"?"#e5a400":"#69798b");document.getElementById("kmn3d-started").textContent="L.V.D: "+safe(p.date);document.getElementById("kmn3d-doc").textContent=safe(p.doc);document.getElementById("kmn3d-expected").textContent=safe(p.expected)+" KG";document.getElementById("kmn3d-survival").textContent=safe(p.survival);const sv=parseFloat(String(p.survival).replace("%",""));document.getElementById("kmn3d-survival-bar").style.width=(Number.isFinite(sv)?Math.max(0,Math.min(100,sv)):0)+"%";document.getElementById("kmn3d-density").textContent=safe(p.density);document.getElementById("kmn3d-date").textContent=safe(p.date);document.getElementById("kmn3d-feed").textContent=safe(p.feed);document.getElementById("kmn3d-abw").textContent=safe(p.abw);document.getElementById("kmn3d-current-area").textContent=p.area;}
+    const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+    renderer.domElement.addEventListener("click",e=>{if(dragging)return;const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(pondMeshes)[0];if(hit){showPond(hit.object.userData.pond);autoWalk=false;}});
     let dragging=false,lastX=0,lastY=0;
     renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
-    renderer.domElement.addEventListener("pointermove",e=>{if(dragging){look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}});
-    renderer.domElement.addEventListener("pointerup",()=>dragging=false);
-    renderer.domElement.addEventListener("pointercancel",()=>dragging=false);
+    renderer.domElement.addEventListener("pointermove",e=>{if(dragging){yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-.7,Math.min(.55,pitch-(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY;}});
+    renderer.domElement.addEventListener("pointerup",()=>dragging=false);renderer.domElement.addEventListener("pointercancel",()=>dragging=false);
     window.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();});
     window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-    document.querySelectorAll("#kmn3d-wrap .kmn3d-move").forEach(b=>{
-      const k=b.dataset.move;b.addEventListener("pointerdown",e=>{e.preventDefault();moving[k]=true;});
-      ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>moving[k]=false));
-    });
-    const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-    renderer.domElement.addEventListener("click",e=>{
-      const r=renderer.domElement.getBoundingClientRect();
-      pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;
-      raycaster.setFromCamera(pointer,camera);
-      const hit=raycaster.intersectObjects(pondMeshes)[0];
-      if(hit && hit.object.userData.pond) showPond(hit.object.userData.pond);
-    });
-    function showPond(p){
-      const safe = value => String(value ?? "-").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-      document.getElementById("kmn3d-title").textContent="Pond "+p.pond;
-      document.getElementById("kmn3d-species").textContent=(p.species||"Species not specified")+" · "+(p.letter||"");
-      const s=document.getElementById("kmn3d-status");s.textContent=p.status;s.style.background=p.status==="Running"?"#d9f7e5":(p.status==="Partial H"?"#fff0c2":"#e8e8e8");
-      document.getElementById("kmn3d-metrics").innerHTML=
-        "<b>DOC:</b> "+safe(p.doc)+"<br><b>Expected harvest:</b> "+safe(p.expected)+" KG"+
-        "<br><b>Stocking density:</b> "+safe(p.density)+"<br><b>Feed/day:</b> "+safe(p.feed)+
-        "<br><b>ABW:</b> "+safe(p.abw)+"<br><b>Survival:</b> "+safe(p.survival)+
-        "<br><b>Last visit date:</b> "+safe(p.date)+(p.issues?"<br><b style='color:#bd3030'>Issue:</b> "+safe(p.issues):"");
-      document.getElementById("kmn3d-info").style.display="block";
-    }
-    document.getElementById("kmn3d-close").addEventListener("click",()=>document.getElementById("kmn3d-info").style.display="none");
-
+    document.querySelectorAll("#kmn3d-wrap .kmn3d-move").forEach(b=>{const k=b.dataset.move;b.addEventListener("pointerdown",e=>{e.preventDefault();moving[k]=true;});["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>moving[k]=false));});
+    document.getElementById("kmn3d-walk-toggle").addEventListener("click",()=>{autoWalk=!autoWalk;document.querySelector("#kmn3d-walk-toggle small").textContent=autoWalk?"Stop":"Walk";});
+    document.getElementById("kmn3d-details").addEventListener("click",()=>{const p=pondMeshes.map(m=>m.userData.pond).find(p=>p&&p.pond===document.getElementById("kmn3d-title").textContent.replace("Pond ",""));if(p)showPond(p);});
+    if(ponds.length)showPond(ponds[0]);
     const clock=new THREE.Clock();
-    function animate(){
-      requestAnimationFrame(animate);
-      const dt=Math.min(clock.getDelta(),.05);
-      const forward=(keys.w||keys.arrowup||moving.forward)?1:0;
-      const back=(keys.s||keys.arrowdown||moving.back)?1:0;
-      const left=(keys.a||keys.arrowleft||moving.left)?1:0;
-      const right=(keys.d||keys.arrowright||moving.right)?1:0;
-      const speed=9*dt;
-      const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-      const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
-      camera.position.addScaledVector(dir,(forward-back)*speed);
-      camera.position.addScaledVector(side,(right-left)*speed);
-      camera.position.x=Math.max(-24,Math.min(24,camera.position.x));
-      camera.position.z=Math.max(-135,Math.min(18,camera.position.z));
-      camera.position.y=3.1+Math.sin(clock.elapsedTime*5)*.045*(forward+back+left+right);
-      camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;
-      labelSprites.forEach(s=>s.lookAt(camera.position));
-      scene.traverse(o=>{if(o.userData.animate)o.rotation.z+=dt*1.7;});
-      renderer.render(scene,camera);
-    }
+    function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const forward=(keys.w||keys.arrowup||moving.forward||autoWalk)?1:0;const back=(keys.s||keys.arrowdown||moving.back)?1:0;const left=(keys.a||keys.arrowleft||moving.left)?1:0;const right=(keys.d||keys.arrowright||moving.right)?1:0;const speed=9*dt;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(dir,(forward-back)*speed);camera.position.addScaledVector(side,(right-left)*speed);camera.position.x=Math.max(-24,Math.min(24,camera.position.x));camera.position.z=Math.max(-135,Math.min(18,camera.position.z));camera.position.y=3.1+Math.sin(clock.elapsedTime*5)*.045*(forward+back+left+right);camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;labelSprites.forEach(s=>s.lookAt(camera.position));scene.traverse(o=>{if(o.userData.animate)o.rotation.z+=dt*1.7;});renderer.render(scene,camera);}
     animate();
-    const resize=()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};
-    new ResizeObserver(resize).observe(host);
+    const resize=()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};new ResizeObserver(resize).observe(host);
     </script>
+    </div>
     """
     _walk_html = _walk_html.replace("__KMN_PONDS__", _walk_payload)
     components.html(_walk_html, height=710, scrolling=False)
