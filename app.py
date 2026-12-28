@@ -1131,8 +1131,8 @@ else:
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x91d5ff);
     scene.fog = new THREE.Fog(0x91d5ff, 65, 175);
-    const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, .1, 350);
-    camera.position.set(0, 3.2, 19);
+    const camera = new THREE.PerspectiveCamera(61, host.clientWidth / host.clientHeight, .1, 350);
+    camera.position.set(0, 3.25, 17);
     const renderer = new THREE.WebGLRenderer({antialias:true});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
@@ -1143,39 +1143,103 @@ else:
     const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(190,190),mat(0x73bd62));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
     function road(x,z,w,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mat(0xc99a5a));m.position.set(x,0,z);m.receiveShadow=true;scene.add(m);const edgeMat=mat(0xe7c88f);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.18,.14,d),edgeMat);edge.position.set(x+side*(w/2-.1),.07,z);scene.add(edge);}}
-    road(0,0,7.2,190);
-    const pondGap=17.5,pondMeshes=[],labelSprites=[];
+    road(0,0,9.2,220);
+    const pondGap=19,pondMeshes=[],labelSprites=[];
     function makeLabel(text,color){const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(12,12,488,136,25);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=8;ctx.stroke();ctx.font="bold 54px Arial";ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText(text,256,98);const tex=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sp.scale.set(5.3,1.65,1);return sp;}
     function makePond(p,x,z){
-      const rimMat=mat(0xb99a69),waterMat=new THREE.MeshStandardMaterial({color:0x399bd0,roughness:.24,metalness:.08});
-      // Rectangular pond, broad across the view like the reference farm layout.
-      const rim=new THREE.Mesh(new THREE.BoxGeometry(13.8,.62,10.2),rimMat);
-      rim.position.set(x,.28,z);rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
-      const water=new THREE.Mesh(new THREE.BoxGeometry(13.15,.18,9.55),waterMat.clone());
-      water.position.set(x,.63,z);water.userData.pond=p;scene.add(water);pondMeshes.push(water);
-      const bank=new THREE.Mesh(new THREE.BoxGeometry(14.5,.16,10.9),mat(0x6b9b45));
-      bank.position.set(x,.03,z);scene.add(bank);
+      // Broad, rectangular earthen aquaculture pond matching the reference view.
+      const outerW=15.6,outerD=11.6,waterW=13.0,waterD=9.0;
+      const grass=mat(0x5f9f43),clay=mat(0x9a754b),lipMat=mat(0xc2a06d);
+      const turf=new THREE.Mesh(new THREE.BoxGeometry(outerW,.30,outerD),grass);
+      turf.position.set(x,.12,z);turf.receiveShadow=true;scene.add(turf);
+      const base=new THREE.Mesh(new THREE.BoxGeometry(14.5,.42,10.5),clay);
+      base.position.set(x,.42,z);base.receiveShadow=true;base.castShadow=true;scene.add(base);
+      // Four sloped earthen banks, rather than stacked flat rectangles.
+      function bank(vertices,color){
+        const g=new THREE.BufferGeometry();
+        const pts=new Float32Array(vertices);
+        g.setAttribute("position",new THREE.BufferAttribute(pts,3));
+        g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
+        const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.96,side:THREE.DoubleSide}));
+        mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+      }
+      const ox=outerW/2-.45, oz=outerD/2-.45, ix=waterW/2, iz=waterD/2;
+      const top=.82, waterY=.69;
+      bank([x-ox,top,z-oz, x+ox,top,z-oz, x+ix,waterY,z-iz, x-ix,waterY,z-iz],0xb58d5d);
+      bank([x+ox,top,z+oz, x-ox,top,z+oz, x-ix,waterY,z+iz, x+ix,waterY,z+iz],0xa98253);
+      bank([x-ox,top,z+oz, x-ox,top,z-oz, x-ix,waterY,z-iz, x-ix,waterY,z+iz],0xc09a68);
+      bank([x+ox,top,z-oz, x+ox,top,z+oz, x+ix,waterY,z+iz, x+ix,waterY,z-iz],0x987348);
+      // Water is inset from the grass crest so the earth banks remain visible.
+      const waterMat=new THREE.MeshPhysicalMaterial({color:0x399bd0,roughness:.2,metalness:.06,clearcoat:.9,clearcoatRoughness:.13});
+      const water=new THREE.Mesh(new THREE.PlaneGeometry(waterW,waterD,32,24),waterMat);
+      water.rotation.x=-Math.PI/2;water.position.set(x,waterY-.015,z);water.userData.pond=p;scene.add(water);pondMeshes.push(water);
+      // Grass crown around the rim and a road-side access strip.
+      const crestMat=mat(0x70ad4d);
+      for(const side of [-1,1]){
+        const longCrest=new THREE.Mesh(new THREE.BoxGeometry(outerW,.13,.42),crestMat);
+        longCrest.position.set(x,.86,z+side*(outerD/2-.2));scene.add(longCrest);
+        const shortCrest=new THREE.Mesh(new THREE.BoxGeometry(.42,.13,outerD-.7),crestMat);
+        shortCrest.position.set(x+side*(outerW/2-.2),.86,z);scene.add(shortCrest);
+      }
+      const access=new THREE.Mesh(new THREE.BoxGeometry(2.2,.12,3.0),mat(0xb88c58));
+      access.position.set(x<0?x+8.2:x-8.2,.83,z+1.8);scene.add(access);
+      // Aerator fountain and animated water spray.
+      const fx=x+(x<0?2.5:-2.5),fz=z-.2;
+      const aerator=new THREE.Mesh(new THREE.CylinderGeometry(.48,.65,.18,16),mat(0x536b70));
+      aerator.position.set(fx,.79,fz);scene.add(aerator);
+      const spray=[];
+      for(let q=0;q<16;q++){
+        const drop=new THREE.Mesh(new THREE.SphereGeometry(.075,7,6),new THREE.MeshBasicMaterial({color:0xe5faff,transparent:true,opacity:.9}));
+        drop.userData.drop={phase:q/16*Math.PI*2,fx,fz};scene.add(drop);spray.push(drop);
+      }
+      const ripples=[];
+      for(let q=0;q<3;q++){
+        const ring=new THREE.Mesh(new THREE.RingGeometry(.24,.32,32),new THREE.MeshBasicMaterial({color:0xd5f6ff,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+        ring.rotation.x=-Math.PI/2;ring.position.set(fx+(q-1)*1.3,.705,fz+(q%2)*1.2);ring.userData.ripple=q;scene.add(ring);ripples.push(ring);
+      }
+      // Road-facing pond name board with two support posts.
+      const signX=x<0?x+7.6:x-7.6, signZ=z-5.9;
       const sign=makeLabel("POND "+p.pond,p.letter==="M"?"#0757b8":(p.letter==="V"?"#087c58":"#345b79"));
-      // Pond sign faces the central access road.
-      sign.position.set(x<0?x+5.8:x-5.8,2.25,z-1.5);scene.add(sign);labelSprites.push(sign);
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.065,8,28),mat(0xdfffff));
-      ring.rotation.x=Math.PI/2;ring.position.set(x<0?x+5:x-5,.79,z);ring.userData.animate=true;scene.add(ring);
-      // Small flowering shrubs along the road-facing pond bank.
-      for(let k=0;k<5;k++){const sx=x<0?x+6.7:x-6.7,sz=z-3.7+k*1.8;const bush=new THREE.Mesh(new THREE.SphereGeometry(.38,8,7),mat(k%2?0x278b43:0x3c9d4d));bush.scale.set(1,.65,1);bush.position.set(sx,.48,sz);scene.add(bush);}
+      sign.position.set(signX,2.15,signZ);scene.add(sign);labelSprites.push(sign);
+      for(let post=0;post<2;post++){
+        const pole=new THREE.Mesh(new THREE.CylinderGeometry(.075,.095,1.55,8),mat(0x41494a));
+        pole.position.set(signX+(post?1.45:-1.45),.98,signZ);scene.add(pole);
+      }
+      // Small flowering bushes on the pond-side road verge.
+      for(let k=0;k<5;k++){
+        const sx=x<0?x+8.5:x-8.5,sz=z-3.8+k*1.65;
+        const bush=new THREE.Mesh(new THREE.SphereGeometry(.42,9,7),mat(k%2?0x278b43:0x3c9d4d));
+        bush.scale.set(1.2,.7,1);bush.position.set(sx,.56,sz);scene.add(bush);
+        const flower=new THREE.Mesh(new THREE.SphereGeometry(.12,7,6),mat(k%2?0xffd447:0xff7d35));
+        flower.position.set(sx+.2,.84,sz);scene.add(flower);
+      }
+      water.userData.ripples=ripples;water.userData.spray=spray;
     }
     // Place ponds in paired rows on BOTH sides of one continuous central road.
     // Each area occupies its own consecutive road section, without pond overlap.
-    let roadCursor=2;
+    let roadCursor=5;
     areas.forEach((area,ai)=>{
       const areaPonds=ponds.filter(p=>p.area===area);
       areaPonds.forEach((p,j)=>{
         const row=Math.floor(j/2),side=(j%2===0)?-1:1;
-        const x=side*13.2,z=roadCursor-row*pondGap;
+        const x=side*14.2,z=roadCursor-row*pondGap;
         makePond(p,x,z);
       });
       const rows=Math.ceil(areaPonds.length/2);
       roadCursor-=Math.max(rows,1)*pondGap+9;
     });
+    // Black-and-yellow road safety bollards beside each pond access.
+    for(let z=3;z>-155;z-=8){
+      for(const side of [-1,1]){
+        const x=side*5.35;
+        const post=new THREE.Mesh(new THREE.CylinderGeometry(.20,.23,1.55,10),mat(0x171d20));
+        post.position.set(x,.78,z);scene.add(post);
+        for(let band=0;band<3;band++){
+          const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.20,10),mat(0xffc928));
+          stripe.position.set(x,.25+band*.48,z);scene.add(stripe);
+        }
+      }
+    }
     // Roadside palms and shade trees frame the pond blocks.
     for(let i=0;i<42;i++){
       const side=i%2===0?-1:1,z=8-Math.floor(i/2)*4.6,x=side*(23+(i%4)*1.2);
@@ -1184,7 +1248,7 @@ else:
       const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,9,8),mat(0x2f8b48));
       crown.scale.set(1.35,.7,1.2);crown.position.set(x,2.65,z);crown.castShadow=true;scene.add(crown);
     }
-    for(let i=0;i<32;i++){const x=(i%2?1:-1)*(29+(i%4)*3),z=10-i*5;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,3,7),mat(0x8c6337));trunk.position.set(x,1.5,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.1,8,7),mat(0x2f8b48));crown.scale.set(1.5,.55,1.2);crown.position.set(x,3.2,z);scene.add(crown);}
+
     let yaw=0,pitch=-.08,moving={forward:false,back:false,left:false,right:false},autoWalk=false;const keys={};
     function showPond(p){const safe=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));document.getElementById("kmn3d-info").style.display="block";document.getElementById("kmn3d-title").textContent="Pond "+p.pond;const badge=document.getElementById("kmn3d-species-badge");badge.textContent=p.letter||"?";badge.style.background=p.letter==="V"?"#079c64":"#1976ed";document.getElementById("kmn3d-species-badge").title=p.species||"";const s=document.getElementById("kmn3d-status");s.textContent="● "+p.status;s.style.background=p.status==="Running"?"#0cad50":(p.status==="Partial H"?"#e5a400":"#69798b");document.getElementById("kmn3d-started").textContent="L.V.D: "+safe(p.date);document.getElementById("kmn3d-doc").textContent=safe(p.doc);document.getElementById("kmn3d-expected").textContent=safe(p.expected)+" KG";document.getElementById("kmn3d-survival").textContent=safe(p.survival);const sv=parseFloat(String(p.survival).replace("%",""));document.getElementById("kmn3d-survival-bar").style.width=(Number.isFinite(sv)?Math.max(0,Math.min(100,sv)):0)+"%";document.getElementById("kmn3d-density").textContent=safe(p.density);document.getElementById("kmn3d-date").textContent=safe(p.date);document.getElementById("kmn3d-feed").textContent=safe(p.feed);document.getElementById("kmn3d-abw").textContent=safe(p.abw);document.getElementById("kmn3d-current-area").textContent=p.area;}
     const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
@@ -1200,7 +1264,7 @@ else:
     document.getElementById("kmn3d-details").addEventListener("click",()=>{const p=pondMeshes.map(m=>m.userData.pond).find(p=>p&&p.pond===document.getElementById("kmn3d-title").textContent.replace("Pond ",""));if(p)showPond(p);});
     if(ponds.length)showPond(ponds[0]);
     const clock=new THREE.Clock();
-    function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const forward=(keys.w||keys.arrowup||moving.forward||autoWalk)?1:0;const back=(keys.s||keys.arrowdown||moving.back)?1:0;const left=(keys.a||keys.arrowleft||moving.left)?1:0;const right=(keys.d||keys.arrowright||moving.right)?1:0;const speed=9*dt;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(dir,(forward-back)*speed);camera.position.addScaledVector(side,(right-left)*speed);camera.position.x=Math.max(-24,Math.min(24,camera.position.x));camera.position.z=Math.max(-135,Math.min(18,camera.position.z));camera.position.y=3.1+Math.sin(clock.elapsedTime*5)*.045*(forward+back+left+right);camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;labelSprites.forEach(s=>s.lookAt(camera.position));scene.traverse(o=>{if(o.userData.animate)o.rotation.z+=dt*1.7;});renderer.render(scene,camera);}
+    function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const forward=(keys.w||keys.arrowup||moving.forward||autoWalk)?1:0;const back=(keys.s||keys.arrowdown||moving.back)?1:0;const left=(keys.a||keys.arrowleft||moving.left)?1:0;const right=(keys.d||keys.arrowright||moving.right)?1:0;const speed=9*dt;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(dir,(forward-back)*speed);camera.position.addScaledVector(side,(right-left)*speed);camera.position.x=Math.max(-24,Math.min(24,camera.position.x));camera.position.z=Math.max(-135,Math.min(18,camera.position.z));camera.position.y=3.1+Math.sin(clock.elapsedTime*5)*.045*(forward+back+left+right);camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;labelSprites.forEach(s=>s.lookAt(camera.position));scene.traverse(o=>{if(o.userData.animate)o.rotation.z+=dt*1.7;if(o.userData.ripple!==undefined){const t=(clock.elapsedTime*.65+o.userData.ripple/3)%1;o.scale.setScalar(.6+t*2.2);o.material.opacity=.38*(1-t);}if(o.userData.drop){const d=o.userData.drop;const t=(clock.elapsedTime*1.4+d.phase)%(Math.PI*2);o.position.set(d.fx+Math.cos(t)*(.35+Math.sin(t)*.3),1.65+Math.abs(Math.sin(t))*1.1,d.fz+Math.sin(t)*(.35+Math.sin(t)*.3));}});renderer.render(scene,camera);}
     animate();
     const resize=()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};new ResizeObserver(resize).observe(host);
     </script>
