@@ -1137,12 +1137,36 @@ else:
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = true;renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
     host.appendChild(renderer.domElement);
     scene.add(new THREE.HemisphereLight(0xdaf4ff, 0x63834b, 2.1));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);sun.position.set(-25,40,20);sun.castShadow=true;scene.add(sun);
+    const sun = new THREE.DirectionalLight(0xfff1d6, 3.0);sun.position.set(-28,48,24);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-65;sun.shadow.camera.right=65;sun.shadow.camera.top=65;sun.shadow.camera.bottom=-65;sun.shadow.bias=-0.00025;scene.add(sun);
     const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(190,190),mat(0x73bd62));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
-    function road(x,z,w,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),mat(0xc99a5a));m.position.set(x,0,z);m.receiveShadow=true;scene.add(m);const edgeMat=mat(0xe7c88f);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.18,.14,d),edgeMat);edge.position.set(x+side*(w/2-.1),.07,z);scene.add(edge);}}
+    function makeSurfaceTexture(kind){
+      const c=document.createElement("canvas");c.width=512;c.height=512;
+      const ctx=c.getContext("2d");
+      if(kind==="grass"){
+        ctx.fillStyle="#6d9f4d";ctx.fillRect(0,0,512,512);
+        for(let i=0;i<12500;i++){const x=Math.random()*512,y=Math.random()*512;ctx.strokeStyle=["#477b39","#85b85a","#a0bd68","#567f3b"][i%4];ctx.globalAlpha=.22;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.random()*3-1.5,y-2-Math.random()*5);ctx.stroke();}
+      }else if(kind==="road"){
+        ctx.fillStyle="#b88955";ctx.fillRect(0,0,512,512);
+        for(let i=0;i<8500;i++){const x=Math.random()*512,y=Math.random()*512,r=1+Math.random()*3;ctx.fillStyle=["#805d3e","#d4ad77","#e0bd8b","#967047"][i%4];ctx.globalAlpha=.15+Math.random()*.18;ctx.beginPath();ctx.ellipse(x,y,r,r*.55,0,0,Math.PI*2);ctx.fill();}
+        ctx.globalAlpha=.16;ctx.strokeStyle="#765638";ctx.lineWidth=2;
+        for(let i=0;i<18;i++){ctx.beginPath();ctx.moveTo(Math.random()*512,0);ctx.lineTo(Math.random()*512,512);ctx.stroke();}
+      }else{
+        ctx.fillStyle="#8b6949";ctx.fillRect(0,0,512,512);
+        for(let i=0;i<7000;i++){ctx.fillStyle=i%2?"#c09a6b":"#604b38";ctx.globalAlpha=.18;ctx.fillRect(Math.random()*512,Math.random()*512,2+Math.random()*7,2+Math.random()*4);}
+      }
+      ctx.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
+    }
+    const grassTex=makeSurfaceTexture("grass");grassTex.repeat.set(12,12);
+    const roadTex=makeSurfaceTexture("road");roadTex.repeat.set(2,24);
+    const soilTex=makeSurfaceTexture("soil");soilTex.repeat.set(2,2);
+    const grassMat=new THREE.MeshStandardMaterial({map:grassTex,color:0xffffff,roughness:1});
+    const roadMat=new THREE.MeshStandardMaterial({map:roadTex,color:0xffffff,roughness:1});
+    const soilMat=new THREE.MeshStandardMaterial({map:soilTex,color:0xffffff,roughness:1});
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(230,240),grassMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+    function road(x,z,w,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.16,d),roadMat);m.position.set(x,.015,z);m.receiveShadow=true;scene.add(m);const edgeMat=mat(0x9d8056);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.22,.19,d),edgeMat);edge.position.set(x+side*(w/2-.1),.08,z);scene.add(edge);}}
     road(0,0,9.2,220);
     const pondGap=19,pondMeshes=[],labelSprites=[];
     function makeLabel(text,color){const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(12,12,488,136,25);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=8;ctx.stroke();ctx.font="bold 54px Arial";ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText(text,256,98);const tex=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sp.scale.set(5.3,1.65,1);return sp;}
@@ -1160,7 +1184,7 @@ else:
         const pts=new Float32Array(vertices);
         g.setAttribute("position",new THREE.BufferAttribute(pts,3));
         g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
-        const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.96,side:THREE.DoubleSide}));
+        const bankMat=soilMat.clone();bankMat.color=new THREE.Color(color);bankMat.side=THREE.DoubleSide;const mesh=new THREE.Mesh(g,bankMat);
         mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
       }
       const ox=outerW/2-.45, oz=outerD/2-.45, ix=waterW/2, iz=waterD/2;
@@ -1170,7 +1194,7 @@ else:
       bank([x-ox,top,z+oz, x-ox,top,z-oz, x-ix,waterY,z-iz, x-ix,waterY,z+iz],0xc09a68);
       bank([x+ox,top,z-oz, x+ox,top,z+oz, x+ix,waterY,z+iz, x+ix,waterY,z-iz],0x987348);
       // Water is inset from the grass crest so the earth banks remain visible.
-      const waterMat=new THREE.MeshPhysicalMaterial({color:0x399bd0,roughness:.2,metalness:.06,clearcoat:.9,clearcoatRoughness:.13});
+      const waterMat=new THREE.MeshPhysicalMaterial({color:0x4b9fc5,roughness:.24,metalness:.08,clearcoat:1,clearcoatRoughness:.12,transparent:true,opacity:.96});
       const water=new THREE.Mesh(new THREE.PlaneGeometry(waterW,waterD,32,24),waterMat);
       water.rotation.x=-Math.PI/2;water.position.set(x,waterY-.015,z);water.userData.pond=p;scene.add(water);pondMeshes.push(water);
       // Grass crown around the rim and a road-side access strip.
@@ -1240,13 +1264,22 @@ else:
         }
       }
     }
-    // Roadside palms and shade trees frame the pond blocks.
-    for(let i=0;i<42;i++){
-      const side=i%2===0?-1:1,z=8-Math.floor(i/2)*4.6,x=side*(23+(i%4)*1.2);
-      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,2.4,7),mat(0x8c6337));
-      trunk.position.set(x,1.2,z);scene.add(trunk);
-      const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,9,8),mat(0x2f8b48));
-      crown.scale.set(1.35,.7,1.2);crown.position.set(x,2.65,z);crown.castShadow=true;scene.add(crown);
+    // Stylized tropical palms with curved trunks and individual fronds.
+    for(let i=0;i<34;i++){
+      const side=i%2===0?-1:1,z=9-Math.floor(i/2)*5.8,x=side*(25+(i%3)*2.0);
+      const trunkMat=mat(0x89613b);
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.20,.34,5.4,9),trunkMat);
+      trunk.position.set(x,2.7,z);trunk.rotation.z=side*.07;trunk.castShadow=true;scene.add(trunk);
+      const crownY=5.45,crownX=x+side*.35;
+      const center=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),mat(0x76512e));
+      center.position.set(crownX,crownY,z);scene.add(center);
+      for(let f=0;f<9;f++){
+        const a=f*Math.PI*2/9, len=2.0+(f%3)*.22;
+        const leaf=new THREE.Mesh(new THREE.ConeGeometry(.28,len,7),mat(f%2?0x247b3d:0x328e45));
+        leaf.position.set(crownX+Math.cos(a)*.95,crownY-.42,z+Math.sin(a)*.95);
+        leaf.rotation.z=Math.cos(a)*-.72;leaf.rotation.x=Math.sin(a)*.72+Math.PI/2;
+        leaf.scale.set(1,.9,1.8);leaf.castShadow=true;scene.add(leaf);
+      }
     }
 
     let yaw=0,pitch=-.08,moving={forward:false,back:false,left:false,right:false},autoWalk=false;const keys={};
@@ -1264,7 +1297,7 @@ else:
     document.getElementById("kmn3d-details").addEventListener("click",()=>{const p=pondMeshes.map(m=>m.userData.pond).find(p=>p&&p.pond===document.getElementById("kmn3d-title").textContent.replace("Pond ",""));if(p)showPond(p);});
     if(ponds.length)showPond(ponds[0]);
     const clock=new THREE.Clock();
-    function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const forward=(keys.w||keys.arrowup||moving.forward||autoWalk)?1:0;const back=(keys.s||keys.arrowdown||moving.back)?1:0;const left=(keys.a||keys.arrowleft||moving.left)?1:0;const right=(keys.d||keys.arrowright||moving.right)?1:0;const speed=9*dt;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(dir,(forward-back)*speed);camera.position.addScaledVector(side,(right-left)*speed);camera.position.x=Math.max(-24,Math.min(24,camera.position.x));camera.position.z=Math.max(-135,Math.min(18,camera.position.z));camera.position.y=3.1+Math.sin(clock.elapsedTime*5)*.045*(forward+back+left+right);camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;labelSprites.forEach(s=>s.lookAt(camera.position));scene.traverse(o=>{if(o.userData.animate)o.rotation.z+=dt*1.7;if(o.userData.ripple!==undefined){const t=(clock.elapsedTime*.65+o.userData.ripple/3)%1;o.scale.setScalar(.6+t*2.2);o.material.opacity=.38*(1-t);}if(o.userData.drop){const d=o.userData.drop;const t=(clock.elapsedTime*1.4+d.phase)%(Math.PI*2);o.position.set(d.fx+Math.cos(t)*(.35+Math.sin(t)*.3),1.65+Math.abs(Math.sin(t))*1.1,d.fz+Math.sin(t)*(.35+Math.sin(t)*.3));}});renderer.render(scene,camera);}
+    function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);const forward=(keys.w||keys.arrowup||moving.forward||autoWalk)?1:0;const back=(keys.s||keys.arrowdown||moving.back)?1:0;const left=(keys.a||keys.arrowleft||moving.left)?1:0;const right=(keys.d||keys.arrowright||moving.right)?1:0;const speed=9*dt;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(dir,(forward-back)*speed);camera.position.addScaledVector(side,(right-left)*speed);camera.position.x=Math.max(-24,Math.min(24,camera.position.x));camera.position.z=Math.max(-135,Math.min(18,camera.position.z));camera.position.y=3.1+Math.sin(clock.elapsedTime*5)*.045*(forward+back+left+right);camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;labelSprites.forEach(s=>s.lookAt(camera.position));scene.traverse(o=>{if(o.userData.animate)o.rotation.z+=dt*1.7;if(o.userData.ripple!==undefined){const t=(clock.elapsedTime*.65+o.userData.ripple/3)%1;o.scale.setScalar(.6+t*2.2);o.material.opacity=.30*(1-t);}if(o.userData.pond&&o.geometry&&o.geometry.attributes.position){const a=o.geometry.attributes.position;for(let k=0;k<a.count;k++){const xx=a.getX(k),yy=a.getY(k);a.setZ(k,Math.sin(xx*1.7+clock.elapsedTime*1.2)*.018+Math.cos(yy*2.1+clock.elapsedTime)*.012);}a.needsUpdate=true;o.geometry.computeVertexNormals();}if(o.userData.drop){const d=o.userData.drop;const t=(clock.elapsedTime*1.4+d.phase)%(Math.PI*2);o.position.set(d.fx+Math.cos(t)*(.35+Math.sin(t)*.3),1.65+Math.abs(Math.sin(t))*1.1,d.fz+Math.sin(t)*(.35+Math.sin(t)*.3));}});renderer.render(scene,camera);}
     animate();
     const resize=()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};new ResizeObserver(resize).observe(host);
     </script>
